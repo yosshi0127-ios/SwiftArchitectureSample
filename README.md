@@ -3,7 +3,7 @@
 小規模 iOS 案件向けの **クリーン3層アーキテクチャ + swift-dependencies による DI** のサンプル実装。
 
 **主題はアーキテクチャで、機能は最小限です。** 全体で 42 ファイル / 1348 行、依存は4点、UseCase は3本しかありません。
-「過剰にならない構成」を示すことが目的なので、意図的に足していないものは[最後の節](#意図的に入れていないもの次の一歩)に列挙しています。
+「過剰にならない構成」を示すことが目的で、機能を足さないこと自体が設計判断です。
 
 | 見せたいこと | どこを見れば分かるか |
 |---|---|
@@ -53,25 +53,6 @@ xcodebuild test  -scheme SwiftArchitectureSample -destination 'platform=iOS Simu
 
 送信先（`Support/Constants/Const.swift` の `uploadEndpoint`）は**意図的に未設定**です。
 未設定のままでも「送信は失敗する。それでも記録は残す」という失敗経路がそのまま動き、それがテストで固定されているところまでがサンプルの範囲です。
-
----
-
-## コードを読む順（15分で一周できます）
-
-上から順に読むと、**外側（純粋）から外側（実装）へ、最後に画面**という順で一周します。
-
-| # | ファイル | ここで分かること |
-|---|---|---|
-| 1 | `Core/Entities/` (4ファイル) | 語彙。`CapturedFrame` / `RecognizedText` / `Assessment`(+`Severity`) / `AnalysisRecord`。Foundation しか import していない |
-| 2 | `Core/Policy/SeverityPolicy.swift` + `SeverityRules.swift` | **判断のすべて**。入力 → 重大度。依存ゼロ・同期・副作用なしなので、ここだけ読めば分類の全分岐が分かる |
-| 3 | `Core/Services/` (3) + `Core/Repositories/` (1) | 外の世界との**契約4本**（入力 / OCR / 送信 / 記録）。実装は書かれていない |
-| 4 | `Infrastructure/` (4ファイル) | 契約4本の**実装**。Vision / CoreGraphics / URLSession / メモリ。Core を import しているのではなく Core の protocol に適合しているだけ |
-| 5 | `App/DI/DependencyValues+*.swift` (4) | **protocol と実装が出会う唯一の場所**。1依存1ファイル、live / preview / test の3値 |
-| 6 | `Features/Analysis/UseCase/AnalyzeFrameUseCase.swift` | 順番だけを持つ層。「取得 → 読み取り → 分類 → 対応」。`@Dependency` が出てくるのは UseCase だけ |
-| 7 | `Features/Analysis/UseCase/HandleAssessmentUseCase.swift` | **対応方針と失敗の扱い**。送信失敗は握る／記録の保存失敗は握らない、をコメントと実装で対応させている |
-| 8 | `Features/Analysis/State/AnalysisState.swift` | `@MainActor @Observable` の UI 状態。生の依存を持たず UseCase だけを持つ。`init()` は引数ゼロ |
-| 9 | `Features/Analysis/View/AnalysisView.swift` | 表示のみ。依存を一切知らない |
-| 10 | `App/RootView.swift` + `AppState.swift` | 起動と横断状態。**依存は何も渡していない**（配っているのは観測状態だけ） |
 
 ---
 
@@ -279,22 +260,3 @@ SwiftLint とシミュレータテストは macOS ランナーで実行する。
 | `architecture-guide` | 「◯◯はどこに置く？」「なぜこの設計？」 | 設計規約の Q&A リファレンス |
 
 SwiftUI の記述レベルのレビューは `swiftui-pro` プラグインが担う（`.claude/settings.json` の設定で自動解決）。
-
----
-
-## 意図的に入れていないもの（次の一歩）
-
-サンプルの範囲を「アーキテクチャと DI が読めること」に絞っているため、次は未実装です。
-**足さないことを選んだ結果が 42 ファイル / 1348 行** という規模です。
-
-- **常駐処理(Worker)**: 入力を購読し続けてパイプラインを回す層。UseCase（一発呼び切り）とは別概念として、
-  `Features/<機能>/Worker/` に `Sendable struct` + `callAsFunction() async` で置き、
-  寿命の持ち主（セッション寿命なら `AppState` のフロー / 画面寿命なら View の `.task`）が `Task {}` で保持する想定。
-  いまは `AnalyzeFrameUseCase` が「1周分」だけを担っている。
-- **永続化の実体**: `records` の live は `InMemoryAnalysisRecordRepository`（プロセス終了で消える）。DB を選定したら差し替える。
-  永続データが真実の源になる段で、複数画面への変更通知（Repository が `AsyncStream` を流す形）も同時に決める。
-- **退避と再送**: 送信に失敗した記録は `.pendingUpload` のまま。ローカル退避(outbox)と再送は Worker と一緒に設計する。
-- **エラーの型分類**: 通信 / API / デコードの分類と置き場（Core に入れるか）が未設計。いまは各 Infrastructure 実装が自分のエラー型を持つ。
-- **横断関心**: ロギング・監査・触覚フィードバックなどは入れていない（UseCase から手で呼ぶ形が増えるだけで、構造の説明にならないため）。
-- **String Catalog**: ユーザー向け文字列がコード直書き。
-- **Preview の状態バリエーション**: `previewValue` は依存ごとに1状態しか持てない（`records` だけ見本データを積んでいる）。
