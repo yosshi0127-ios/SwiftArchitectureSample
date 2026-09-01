@@ -263,7 +263,6 @@ SwiftLint とシミュレータテストは macOS ランナーで実行する。
 - 機械で見えない意味論（previewValue の整合・コメントと実装の一致など）は `.claude/skills/review-architecture` のレビュー手順が受け持つ
 - 検査は regex ベースでありコンパイラ保証ではない（`no_infra_in_features` は具象名リストに依存する）
 - 変更後の一気通貫の検証手順（lint → arch-check → テスト → Preview 描画確認）は `.claude/skills/verify`
-- 他案件への流用は `PORTING.md`
 
 ---
 

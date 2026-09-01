@@ -5,7 +5,7 @@
 set -u
 cd "$(dirname "$0")/.." || exit 1
 
-# 移植ポイント（PORTING.md 参照）: アプリターゲットのルート（repo ルートからの相対）。固有名はここだけ。
+# アプリターゲットのルート（repo ルートからの相対）。プロジェクト固有名はここだけ。
 APP="SwiftArchitectureSample"
 DI_DIR="$APP/App/DI"
 status=0

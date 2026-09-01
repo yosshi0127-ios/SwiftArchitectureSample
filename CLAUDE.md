@@ -2,7 +2,6 @@
 
 小規模 iOS 案件向けアーキテクチャのサンプル実装（**クリーン3層 + swift-dependencies DI**）。
 アーキテクチャの全体像は `README.md`、規約の詳細はスキル `architecture-guide` を参照。
-ツール一式（skills / hooks / SwiftLint / scripts）を他案件へ流用する手順は `PORTING.md`。
 
 ## 恒常ルール（違反する変更は入れない）
 

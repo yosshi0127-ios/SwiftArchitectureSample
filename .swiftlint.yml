@@ -1,8 +1,7 @@
 # アーキテクチャ規約の機械検査（CLAUDE.md の恒常ルールに対応）。
 # スタイルルールは意図的に無効（only_rules: custom_rules のみ）。必要になったら別途有効化する。
 #
-# 移植性: 各ルールは「層ディレクトリ名」（Core/ Features/ App/DI/ 等）にアンカーしており、
-# プロジェクト名に依存しない。同じ層レイアウトの案件ならそのまま流用できる（手順は PORTING.md）。
+# 各ルールは「層ディレクトリ名」（Core/ Features/ App/DI/ 等）にアンカーしており、プロジェクト名に依存しない。
 
 only_rules:
   - custom_rules
@@ -52,7 +51,7 @@ custom_rules:
   no_infra_in_features:
     name: "Features から Infrastructure 具象を参照しない"
     included: ".*/Features/.*\\.swift"
-    # 具象名リストは案件ごとに育てる（Infrastructure 実装を追加したらここにも足す。移植時は作り直し）
+    # 具象名リストは育てる運用（Infrastructure 実装を追加したらここにも足す）
     regex: "SyntheticFrameSource|VisionOCR|RemoteMediaUploader|URLSession|InMemoryAnalysisRecord"
     message: "Features が依存してよいのは Core の protocol だけ（DIP）"
     severity: error
