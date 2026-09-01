@@ -41,18 +41,30 @@ jobs:
         run: |
           xcodebuild -version
           xcrun simctl list runtimes | grep iOS || true
+          xcrun simctl list devices available | grep iPhone || true
 
       - name: SwiftLint custom rules（層違反・注入点違反）
         run: |
           swiftlint version || brew install swiftlint
           swiftlint lint --strict --quiet
 
+      # ランナーイメージによって用意されている機種・OS が変わる（iPhone 16 が無いこともある）ため、
+      # 機種名を固定せず「最新 iOS ランタイムの iPhone を1台」実行時に選ぶ。
+      # ローカルの手順は CLAUDE.md / README.md 記載の固定 destination のままでよい。
+      - name: シミュレータの選択
+        id: simulator
+        run: |
+          # 最新の iOS ランタイムに属する iPhone を1台選び、その UDID を後段へ渡す
+          udid=$(xcrun simctl list devices available --json | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; r={k: v for k, v in d.items() if '.iOS-' in k}; latest=max(r, key=lambda k: [int(n) for n in k.split('.iOS-')[1].split('-')]); print(next(x['udid'] for x in r[latest] if x['name'].startswith('iPhone')))")
+          echo "udid=$udid" >> "$GITHUB_OUTPUT"
+          xcrun simctl list devices | grep "$udid"
+
       - name: テスト（Unit + UI）
         run: |
           set -o pipefail
           xcodebuild test \
             -scheme SwiftArchitectureSample \
-            -destination 'platform=iOS Simulator,name=iPhone 16,OS=latest' \
+            -destination "id=${{ steps.simulator.outputs.udid }}" \
             -skipMacroValidation \
             -resultBundlePath TestResults.xcresult
 
