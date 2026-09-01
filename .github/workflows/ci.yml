@@ -1,0 +1,65 @@
+name: CI
+
+# README「規約の機械検査」の節と同じ内容を CI でも回す。
+#   1. scripts/arch-check.sh  … 恒常ルール5（DI 3値 / 1依存1ファイル / Core protocol の登録漏れ / liveValue）
+#   2. swiftlint --strict     … 恒常ルール1〜4（層違反・注入点違反・Policy の純粋性）
+#   3. xcodebuild test        … Unit（Policy / UseCase / live 登録）+ UI（live 実装の通し）
+#
+# arch-check は bash + grep だけなので Linux ランナーに置く（macOS ランナーは課金レートが高いため、
+# 層違反の検出は先に安いジョブで落とす）。
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  arch-check:
+    name: アーキ規約（DI 3値・登録漏れ）
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: scripts/arch-check.sh
+        run: scripts/arch-check.sh
+
+  lint-and-test:
+    name: SwiftLint + build/test
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+
+      - name: 環境の確認
+        run: |
+          xcodebuild -version
+          xcrun simctl list runtimes | grep iOS || true
+
+      - name: SwiftLint custom rules（層違反・注入点違反）
+        run: |
+          swiftlint version || brew install swiftlint
+          swiftlint lint --strict --quiet
+
+      - name: テスト（Unit + UI）
+        run: |
+          set -o pipefail
+          xcodebuild test \
+            -scheme SwiftArchitectureSample \
+            -destination 'platform=iOS Simulator,name=iPhone 16,OS=latest' \
+            -skipMacroValidation \
+            -resultBundlePath TestResults.xcresult
+
+      - name: 失敗時はテスト結果を artifact に残す
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: TestResults
+          path: TestResults.xcresult
+          retention-days: 7
