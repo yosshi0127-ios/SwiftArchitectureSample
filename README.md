@@ -8,7 +8,7 @@
 | 見せたいこと | どこを見れば分かるか |
 |---|---|
 | **依存の向きが内側だけを向く**（DIP） | `Core/` は Foundation 以外を import しない。Features は protocol にしか触らず、Infrastructure がそれを実装する |
-| **「分類」と「対応の実行」を分けている** | `Core/Policy/SeverityPolicy.swift`（純粋・同期・依存ゼロ）と `Features/Analysis/UseCase/HandleAssessmentUseCase.swift`（副作用の実行） |
+| **「分類」と「対応の実行」を分けている** | `Core/Policy/SeverityPolicy.swift`（純粋・同期・依存ゼロ）と `Features/UseCases/HandleAssessmentUseCase.swift`（副作用の実行） |
 | **DI が live / preview / test の3値** | `App/DI/DependencyValues+*.swift`（4ファイル）。Preview は自動で安全実装、テストは差し替え忘れを即検知 |
 | **規約を機械で強制している**（レビュー頼みにしない） | `.swiftlint.yml` の custom_rules 6本 + `scripts/arch-check.sh`。層違反・注入点違反・DI 登録漏れで CI が落ちる |
 
@@ -63,7 +63,7 @@ xcodebuild test  -scheme SwiftArchitectureSample -destination 'platform=iOS Simu
 | 層 | 役割 / 中身 |
 |---|---|
 | **App**（合成点） | protocol と実装を `DependencyValues` に登録して注入する。protocol と具象が出会う唯一の場所 |
-| **Features/Analysis** | `View → State → UseCase`。Core の **protocol にのみ依存**（具象を知らない） |
+| **Features** | `View → State → UseCase`。Core の **protocol にのみ依存**（具象を知らない） |
 | **Core**（純粋・Foundation のみ） | Foundation 以外 import しない中心。Entities / Policy / Services(protocol) / Repositories(protocol) |
 | **Infrastructure** | Core の protocol を **実装**：Imaging / Vision / Network / Persistence |
 
@@ -75,9 +75,9 @@ Features は Core の protocol に依存し、Infrastructure は Core の protoc
 | 層 | 役割 | 例 |
 |---|---|---|
 | `Core/Policy` | 入力 → **重大度の「分類」だけ**（純粋・同期・副作用なし・最も手厚くテストする） | `SeverityPolicy.assess(texts:) -> Assessment` |
-| `Features/UseCase` | 分類結果 → **「対応」の実行** | `HandleAssessmentUseCase`（送信〔失敗しても握る〕→ 保存〔失敗は throw〕） |
-| `Features/State` | `@MainActor @Observable` の **UI 状態**。UseCase を呼ぶだけ | `AnalysisState` |
-| `Features/View` | 表示のみ | `AnalysisView` |
+| `Features/UseCases` | 分類結果 → **「対応」の実行** | `HandleAssessmentUseCase`（送信〔失敗しても握る〕→ 保存〔失敗は throw〕） |
+| `Features/Screens/<画面>` の State | `@MainActor @Observable` の **UI 状態**。UseCase を呼ぶだけ | `AnalysisState` |
+| `Features/Screens/<画面>` の View | 表示のみ | `AnalysisView` |
 
 「**分類**(Policy)」と「**対応の実行**(UseCase)」を分けるのが肝。Policy は "high かどうか" を返すだけで、"high だから送信する" は持たない。
 これにより、判断のテストは依存ゼロの純粋関数テストで済み（22本のうち11本がここ）、副作用のテストだけが差し替えを必要とします。
@@ -93,10 +93,16 @@ SwiftArchitectureSample/
 │  └─ DI/DependencyValues+<依存名>.swift       … 依存の登録（依存ごとに1ファイル・DI の中心）
 ├─ Core/                        … 純粋ドメイン（依存ゼロ・Foundation のみ）
 │  ├─ Entities/  Policy/  Services/(protocol)  Repositories/(protocol)
-├─ Features/Analysis/           … View / State / UseCase
+├─ Features/
+│  ├─ UseCases/                 … 段取り。画面をまたいで共有する
+│  └─ Screens/<画面>/           … 1画面 = 1ディレクトリ（State / View / その画面専用の部品）
 ├─ Infrastructure/              … 実装（Imaging / Vision / Network / Persistence）
 └─ Support/                     … Mocks(Stub/Unimplemented) / Theme / Constants / Extensions
 ```
+
+Features を**機能名（Analysis / Setting …）では切らない**。機能の境界は運用で揺れるし、同一モジュールではディレクトリが何も強制しない（`Features/Analysis/` を作っても隣の `Features/Setting/` から普通に参照できる）ため、作り直しが続くだけで得がない。本当に境界を効かせたいなら SPM モジュールに分ける。
+
+UseCase は**画面間で共有する**。`Core/Services` と `Core/Policy` はアプリ全体の共有物。なお `@Dependency` を許可する lint の例外は **`UseCases?/` というパスの正規表現**なので、UseCase をこの名前以外のディレクトリに置くと `dependency_only_in_usecase` で落ちる。
 
 ---
 
