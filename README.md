@@ -251,6 +251,17 @@ SwiftLint とシミュレータテストは macOS ランナーで実行する。
 - 検査は regex ベースでありコンパイラ保証ではない（`no_infra_in_features` は具象名リストに依存する）
 - 変更後の一気通貫の検証手順（lint → arch-check → テスト → Preview 描画確認）は `.claude/skills/verify`
 
+### Claude の作業手順も機械で見る（hooks）
+
+コードの規約だけでなく、**Claude がスキルを読んだか**も `.claude/settings.json` の hooks で見る。CLAUDE.md のスキルカタログは「該当する話題では Skill を読む」と書いてあるだけで、読み忘れを誰も検知できなかった。
+
+| hook | 見ているもの | 動き |
+|---|---|---|
+| `scripts/skill-sensor.sh`（UserPromptSubmit） | 入力のトリガー語に対応するスキルが、この文脈（直近の compaction 以降）で読まれているか | 読まれていなければ注意を文脈に注入する（強制はしない） |
+| `scripts/commit-gate.sh`（PreToolUse / `git commit`） | 最後の Swift 編集より後に `verify`、最後の View 編集より後に `swiftui-pro` が読まれているか | 抜けていれば `git commit` を止める（非常用の抜け道は `GATE_SKIP=1`） |
+
+どちらもトランスクリプト（JSONL）の `Skill` tool_use を jq で数えて判定する。手動の申告（以前の `SWIFTUI_REVIEWED=1`）は要らない。
+
 ---
 
 ## Claude Code での開発ワークフロー（スキル）
