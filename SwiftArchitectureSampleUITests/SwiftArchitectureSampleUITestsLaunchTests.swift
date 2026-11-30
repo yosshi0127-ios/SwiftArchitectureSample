@@ -2,7 +2,7 @@
 //  SwiftArchitectureSampleUITestsLaunchTests.swift
 //  SwiftArchitectureSampleUITests
 //
-//  Created by akito.yoshikawa on 2026/06/30.
+//  Created by yosshi0127-ios on 2026/06/30.
 //
 
 import XCTest
